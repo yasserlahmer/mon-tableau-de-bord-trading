@@ -8,9 +8,9 @@ scan des actions, graphiques en bougies, plan d'entrée / stop / cible, journal,
 ## Télécharger (Windows)
 
 **[MonTableauTrading.exe](https://github.com/yasserlahmer/mon-tableau-de-bord-trading/releases/latest/download/MonTableauTrading.exe)**
+(dernière version, aucune installation de Python nécessaire).
 
 Page de téléchargement : https://mon-tableau-de-bord-trading.vercel.app
-(dernière version, aucune installation de Python nécessaire).
 
 Double-clique dessus : le tableau de bord s'ouvre dans ton navigateur sur <http://localhost:8765>.
 Windows peut afficher « Windows a protégé votre ordinateur » (le fichier n'est pas signé) :
