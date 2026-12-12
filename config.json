@@ -1,0 +1,11 @@
+{
+  "budget": 200,
+  "perte_max_trade": 3,
+  "perte_max_jour": 6,
+  "trades_max_jour": 3,
+  "reserve_pct": 10,
+  "debut": "09:45",
+  "fin": "15:30",
+  "ferme_a": "15:55",
+  "mode": "pratique"
+}

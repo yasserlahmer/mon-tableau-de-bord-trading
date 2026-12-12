@@ -1,0 +1,19 @@
+# Secrets et données personnelles : jamais sur GitHub
+alpaca.env
+trading.db
+trading.db-*
+config.json.tmp
+trader/
+.claude/
+
+# Fichiers générés
+__pycache__/
+build/
+dist/
+*.spec
+
+# Ancienne version (artifact Claude) et anciens exports
+index_artifact.html
+regles.csv
+scan.csv
+scan_resume.csv

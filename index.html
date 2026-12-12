@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon tableau de bord trading</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #eef0f3; --panel: #ffffff; --panel-2: #f6f7f9; --fg: #15171b; --muted: #636975; --line: #e1e4e9;
+    --tile: #1b1d22; --tile-fg: #d7dae0; --accent: #2f6fde; --accent-bg: #e4ecfb;
+    --ok: #12945a; --ok-bg: #def4e8; --warn: #d97706; --warn-bg: #fdf0dc; --bad: #d23c3c; --bad-bg: #fbe5e5;
+    --radius: 12px; --gap: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0c0d10; --panel: #15171b; --panel-2: #1c1f24; --fg: #eceef2; --muted: #969ba6; --line: #262a31;
+      --tile: #0a0b0d; --tile-fg: #c9ccd3; --accent: #6b9cf5; --accent-bg: #1b2a47;
+      --ok: #34d17f; --ok-bg: #11301f; --warn: #ffa53a; --warn-bg: #3a2810; --bad: #ff6b6b; --bad-bg: #3a1919;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .num, td, input[type=number], .kpi .v { font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { margin: 0; font-weight: 650; }
+  h2 { font-size: 1rem; }
+  .muted { color: var(--muted); } .small { font-size: .82rem; }
+  .gain { color: var(--ok); } .perte { color: var(--bad); }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--panel);
+    color: var(--fg); padding: 6px 12px; }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button:disabled { opacity: .55; cursor: default; }
+  button.danger { color: var(--bad); }
+  button.danger.armed { background: var(--bad); color: #fff; border-color: var(--bad); }
+  button.mini { padding: 3px 9px; font-size: .8rem; }
+  input, textarea, select { font: inherit; color: var(--fg); background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 8px; width: 100%; min-width: 0; }
+  label { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; color: var(--muted); }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .74rem; font-weight: 600;
+    background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.bad, .pill.warn { background: var(--bad-bg); color: var(--bad); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .entre { justify-content: space-between; }
+  .msg { min-height: 1.2em; font-size: .85rem; } .msg.err { color: var(--bad); } .msg.ok { color: var(--ok); }
+  .alerte { padding: 8px 12px; border-radius: 8px; background: var(--bad-bg); color: var(--bad); font-weight: 600; margin: 8px 0; }
+
+  /* ---------- barre du haut ---------- */
+  .topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .topbar .in { max-width: 1480px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 12px 18px; align-items: center; flex-wrap: wrap; }
+  .marque { display: flex; align-items: center; gap: 10px; }
+  .marque .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--tile); color: var(--ok); display: grid; place-items: center; }
+  .marque .logo svg { width: 18px; height: 18px; shape-rendering: crispEdges; }
+  .marque h1 { font-size: 1.05rem; }
+  .onglets { display: flex; gap: 4px; margin-left: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .onglets button { border: 0; background: none; padding: 5px 12px; border-radius: 7px; color: var(--muted); font-weight: 600; }
+  .onglets button[aria-selected="true"] { background: var(--accent); color: #fff; }
+
+  .horloge { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 5px 12px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--panel); font-weight: 600; font-size: .85rem; }
+  .horloge .compte { font-size: 1.05rem; }
+  .horloge.ok { border-color: var(--ok); color: var(--ok); }
+  .horloge.warn { border-color: var(--warn); color: var(--warn); background: var(--warn-bg); }
+  .horloge.bad { border-color: var(--bad); background: var(--bad); color: #fff; animation: clignote 1s steps(2) infinite; }
+  .horloge.bad button { color: var(--bad); }
+  @keyframes clignote { 50% { opacity: .75; } }
+
+  main { max-width: 1480px; margin: 0 auto; padding: 14px 16px 50px; display: flex; flex-direction: column; gap: var(--gap); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; min-width: 0; }
+  .card > h2, .card > .entete { margin-bottom: 10px; }
+
+  /* ---------- KPI ---------- */
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--gap); }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 11px 13px; min-width: 0; }
+  .kpi .l { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .kpi .v { font-size: 1.3rem; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi .s { font-size: .78rem; color: var(--muted); }
+  .kpi.ok { border-color: var(--ok); } .kpi.ok .v { color: var(--ok); }
+  .kpi.bad { border-color: var(--bad); background: var(--bad-bg); } .kpi.bad .v { color: var(--bad); }
+  .bar { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 6px; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .3s; }
+  .bar.warn > i { background: var(--warn); } .bar.bad > i { background: var(--bad); }
+
+  /* ---------- cockpit : liste | graphique | ticket ---------- */
+  .cockpit { display: grid; grid-template-columns: 290px minmax(0, 1fr) 340px; gap: var(--gap); align-items: start; }
+  .colonne { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+  .liste { position: sticky; top: 70px; display: flex; flex-direction: column; max-height: calc(100vh - 86px); }
+  .liste ul { list-style: none; margin: 8px -14px 0; padding: 0; overflow-y: auto; border-top: 1px solid var(--line); }
+  .liste li button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 0 8px; text-align: left;
+    border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 14px; background: none; }
+  .liste li button:hover { background: var(--panel-2); }
+  .liste li button[aria-current="true"] { background: var(--accent-bg); box-shadow: inset 3px 0 0 var(--accent); }
+  .liste .sym { font-weight: 700; }
+  .liste .sig { grid-column: 1 / -1; font-size: .75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------- graphique en bougies ---------- */
+  .graph-tete { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; }
+  .graph-tete .prix { font-size: 1.5rem; font-weight: 700; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 4px 10px; font-size: .8rem; background: none; color: var(--muted); }
+  .seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--fg); font-weight: 600; }
+  .bougies { position: relative; height: 400px; margin-top: 8px; }
+  .bougies svg { width: 100%; height: 100%; display: block; }
+  .axe text { fill: var(--muted); font-size: 11px; }
+  .axe line, .axe path { stroke: var(--line); }
+  .bulle { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 6px 9px; font-size: .78rem; box-shadow: 0 6px 18px rgb(0 0 0 / .18); white-space: nowrap; opacity: 0; z-index: 2; }
+  .legende { display: flex; gap: 14px; flex-wrap: wrap; font-size: .78rem; color: var(--muted); margin-top: 6px; }
+  .legende i { display: inline-block; width: 14px; height: 0; border-top: 2px dashed currentColor; vertical-align: middle; margin-right: 5px; }
+  .vide { display: grid; place-items: center; height: 300px; color: var(--muted); text-align: center; padding: 20px; }
+
+  .plan-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 10px 0; }
+  .plan-chiffres div { background: var(--panel-2); border-radius: 8px; padding: 7px 10px; }
+  .statut { font-weight: 650; padding: 9px 12px; border-radius: 8px; background: var(--panel-2); }
+  .statut.ok { background: var(--ok-bg); color: var(--ok); } .statut.bad { background: var(--bad-bg); color: var(--bad); }
+  .nouvelles { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 7px; }
+  .nouvelles a { color: var(--fg); }
+
+  /* ---------- tables, formulaires ---------- */
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: .76rem; white-space: nowrap; }
+  td.r, th.r { text-align: right; }
+  .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+  .form .large { grid-column: 1 / -1; }
+  .ticket .form { grid-template-columns: 1fr 1fr; }
+  .apercu { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin: 10px 0; padding: 9px 11px; border-radius: 8px;
+    background: var(--panel-2); font-size: .82rem; }
+  .apercu.bad { background: var(--bad-bg); color: var(--bad); }
+  .inline-sortie { width: 86px; }
+  .lien { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; }
+
+  /* ---------- agents ---------- */
+  .bande { position: relative; overflow: hidden; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .bande::after, .agents::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 22%; pointer-events: none;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 22%, transparent), transparent);
+    animation: balaye 3.2s linear infinite; }
+  @keyframes balaye { from { transform: translateX(-100%); } to { transform: translateX(560%); } }
+  .tile { flex: none; width: 40px; height: 40px; border-radius: 9px; background: var(--tile); display: grid; place-items: center;
+    color: var(--tile-fg); border: 2px solid transparent; animation: pulse 3.2s ease-in-out infinite; animation-delay: calc(var(--i) * .4s); }
+  .tile svg { width: 22px; height: 22px; shape-rendering: crispEdges; }
+  .bande .tile { width: 32px; height: 32px; border-radius: 8px; }
+  .bande .tile svg { width: 16px; height: 16px; }
+  .bande button { padding: 0; border: 0; background: none; border-radius: 9px; }
+  @keyframes pulse { 0%, 22%, 100% { transform: scale(1); filter: none; } 11% { transform: scale(1.12); filter: drop-shadow(0 0 6px var(--accent)); } }
+  .ok > .tile, .tile.ok { border-color: var(--ok); color: var(--ok); }
+  .bad > .tile, .tile.bad { border-color: var(--bad); color: var(--bad); }
+  .agents { position: relative; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+  .agent { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-bottom: 1px solid var(--line); min-width: 0; }
+  .agent .nom { font-weight: 650; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .agent .sous { font-size: .8rem; color: var(--muted); }
+
+  #graph-bilan { position: relative; height: 260px; }
+  #graph-bilan svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--gap); align-items: start; }
+  details summary { cursor: pointer; font-weight: 650; }
+  ol.etapes { margin: 10px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+  footer { text-align: center; }
+
+  @media (max-width: 1280px) {
+    .cockpit { grid-template-columns: 270px minmax(0, 1fr); }
+    .cockpit > .droite { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+    .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 860px) {
+    .cockpit { grid-template-columns: minmax(0, 1fr); }
+    .liste { position: static; max-height: 360px; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .onglets { margin-left: 0; width: 100%; overflow-x: auto; }
+    .bougies { height: 320px; }
+    .ticket .form { grid-template-columns: 1fr 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    .bande::after, .agents::after { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="root"><main><p class="muted">Chargement…</p></main></div>
+<noscript>Active JavaScript pour utiliser le tableau de bord.</noscript>
+
+<script type="module">
+import React, { useState, useEffect, useRef, useCallback } from "https://esm.sh/react@18.3.1";
+import { createRoot } from "https://esm.sh/react-dom@18.3.1/client";
+import htm from "https://esm.sh/htm@3.1.1";
+import * as d3 from "https://esm.sh/d3@7.9.0";
+
+const html = htm.bind(React.createElement);
+const TZ = "America/Toronto";
+
+// ---------- utilitaires ----------
+const nf2 = new Intl.NumberFormat("fr-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nf1 = new Intl.NumberFormat("fr-CA", { maximumFractionDigits: 1 });
+const money = (x) => x == null || isNaN(x) ? "–" : (x < 0 ? "−" : "") + nf2.format(Math.abs(x)) + " $";
+const signed = (x) => x == null || isNaN(x) ? "–" : (x > 0 ? "+" : "") + money(x);
+const pct = (x) => x == null || isNaN(x) ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + nf2.format(Math.abs(x)) + " %";
+const fmtR = (x) => x == null || isNaN(x) ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + nf2.format(Math.abs(x)) + " R";
+const classeGain = (x) => x > 0 ? "gain" : x < 0 ? "perte" : "";
+const ymdToronto = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const aujourdhui = () => ymdToronto(new Date());
+const dateLongue = (ymd) => new Date(ymd + "T12:00:00Z").toLocaleDateString("fr-CA", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const heureTxt = (hhmm) => (hhmm || "").replace(/^0/, "").replace(":", " h ");
+const pnl = (t) => t.sortie == null ? null : (t.sortie - t.entree) * t.actions;
+const rMult = (t) => t.sortie == null ? null : (t.sortie - t.entree) / (t.entree - t.stop);
+const toNum = (s) => s === "" || s == null ? null : Number(s);
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+async function api(method, url, body) {
+  const opt = { method, headers: {} };
+  if (body !== undefined) { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  const r = await fetch(url, opt);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.erreur || "Erreur " + r.status);
+  return data;
+}
+
+function useLargeur(ref) {
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  return w;
+}
+
+const Msg = ({ m }) => html`<span class=${"msg " + (m?.type || "")} role="status">${m?.texte || ""}</span>`;
+
+function calculJour(trades, cfg) {
+  const auj = trades.filter((t) => t.date === aujourdhui());
+  let risque = 0;
+  for (const t of auj) risque += t.sortie == null ? (t.entree - t.stop) * t.actions  // risque encore en jeu
+                                                  : Math.max(0, -pnl(t));            // perte réalisée
+  const limite = risque >= cfg.perte_max_jour - 1e-9 || auj.length >= cfg.trades_max_jour;
+  return { risque, max: cfg.perte_max_jour, n: auj.length, tmax: cfg.trades_max_jour, limite };
+}
+
+function tailleMax(cfg, entree, stop) {
+  const dispo = cfg.budget * (1 - cfg.reserve_pct / 100);
+  return Math.max(0, Math.floor(Math.min(cfg.perte_max_trade / (entree - stop), dispo / entree) + 1e-9));
+}
+
+// ---------- agents (icônes pixel 10×10) ----------
+// Les vrais noms des skills, dans l'ordre de Claude. Une seule icône (prise), comme dans Claude, en pixels.
+const PRISE = ["..#....#..", "..#....#..", ".########.", ".#......#.", ".#......#.", "..#....#..", "...####...", "....##....", "....##....", "....##...."];
+const AGENTS = [
+  { nom: "Trader alerts", role: "demande" }, { nom: "Trader analyst", role: "journal" },
+  { nom: "Trader broker", role: "off" },     // passe des ordres : jamais utilisé par cette app
+  { nom: "Trader budget", role: "taille" }, { nom: "Trader entry", role: "demande" }, { nom: "Trader exit", role: "demande" },
+  { nom: "Trader news", role: "demande" }, { nom: "Trader pelosi", role: "demande" }, { nom: "Trader risk", role: "risque" },
+  { nom: "Trader scanner", role: "scan" }, { nom: "Trader timemachine", role: "demande" },
+];
+
+const PixelIcone = ({ px }) => html`
+  <svg viewBox="0 0 10 10" aria-hidden="true">
+    ${px.flatMap((ligne, y) => [...ligne].map((c, x) => c === "#" &&
+      html`<rect key=${x + "-" + y} x=${x} y=${y} width="1" height="1" fill="currentColor" />`))}
+  </svg>`;
+
+function etatsAgents({ jour, scan, trades, cfg, alpaca }) {
+  const scanAJour = scan?.fait_a && ymdToronto(new Date(scan.fait_a)) === aujourdhui();
+  return {
+    scan: scanAJour ? ["ok", "À jour"] : ["", scan ? "Ancien scan" : "À lancer"],
+    taille: cfg ? ["ok", "À jour"] : ["", "–"],
+    risque: jour.limite ? ["bad", "Limite atteinte"] : ["ok", "À jour"],
+    journal: trades.some((t) => t.date === aujourdhui()) ? ["ok", "À jour"] : ["", "Rien aujourd'hui"],
+    demande: ["", "Sur demande"],
+    off: alpaca?.data?.configure ? ["ok", "Lecture seule"] : ["", "Désactivé"],
+  };
+}
+
+function BandeAgents(props) {   // version compacte du cockpit
+  const etats = etatsAgents(props);
+  return html`
+    <div class="bande" aria-label="Mes agents">
+      ${AGENTS.map((a, i) => {
+        const [cls, badge] = etats[a.role];
+        return html`<button key=${a.nom} type="button" title=${a.nom + " · " + badge} aria-label=${a.nom + " : " + badge}
+          onClick=${() => props.aller("agents")}><div class=${"tile " + cls} style=${{ "--i": i }}><${PixelIcone} px=${PRISE} /></div></button>`;
+      })}
+      <span class="muted small" style=${{ marginLeft: 6 }}>11 agents</span>
+    </div>`;
+}
+
+function Agents(props) {
+  const etats = etatsAgents(props);
+  return html`
+    <section class="card" aria-labelledby="t-agents">
+      <h2 id="t-agents">Mes agents</h2>
+      <div class="agents">
+        ${AGENTS.map((a, i) => {
+          const [cls, badge] = etats[a.role];
+          return html`
+            <div key=${a.nom} class=${"agent " + cls}>
+              <div class="tile" style=${{ "--i": i }}><${PixelIcone} px=${PRISE} /></div>
+              <div style=${{ minWidth: 0 }}>
+                <div class="nom">${a.nom} <span class=${"pill " + cls}>${badge}</span></div>
+                <div class="sous">Skill · By you</div>
+              </div>
+            </div>`;
+        })}
+      </div>
+    </section>`;
+}
+
+// ---------- horloge : rappel de tout fermer ----------
+function heureToronto(d) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hourCycle: "h23", weekday: "short",
+    hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(d).map((x) => [x.type, x.value]));
+  return { jour: p.weekday, sec: (+p.hour) * 3600 + (+p.minute) * 60 + (+p.second) };
+}
+const enSec = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 3600 + m * 60; };
+const duree = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return (h ? h + " h " + String(m).padStart(2, "0") + " min" : m ? m + " min " + String(x).padStart(2, "0") + " s" : x + " s"); };
+
+function bip() {
+  try {
+    const ctx = new AudioContext();
+    [0, 0.35, 0.7].forEach((t) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; g.gain.value = 0.15;
+      o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.2);
+    });
+  } catch { /* pas de son possible : la bannière suffit */ }
+}
+
+function rappel(cle, texte) {
+  const k = "rappel-" + aujourdhui() + "-" + cle;   // une seule fois par jour et par rappel
+  if (localStorage.getItem(k)) return;
+  localStorage.setItem(k, "1");
+  bip();
+  if ("Notification" in window && Notification.permission === "granted") new Notification("Mon tableau de bord trading", { body: texte });
+}
+
+function Horloge({ cfg, ouverts }) {
+  const [now, setNow] = useState(() => new Date());
+  const [perm, setPerm] = useState(() => ("Notification" in window ? Notification.permission : "absent"));
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id); }, []);
+
+  const { jour, sec } = heureToronto(now);
+  const ouv = enSec("09:30"), debut = enSec(cfg.debut), fin = enSec(cfg.fin), ferme = enSec(cfg.ferme_a), clot = enSec("16:00");
+  const pos = ouverts > 0 ? ` (${ouverts} position${ouverts > 1 ? "s" : ""} ouverte${ouverts > 1 ? "s" : ""})` : "";
+  // shortcut: seulement les week-ends ; les jours fériés de la bourse ne sont pas connus ici.
+  let cls = "", texte, compte = "";
+  if (jour === "Sat" || jour === "Sun") texte = "Marché fermé (week-end) · ouverture lundi 9 h 30";
+  else if (sec < ouv) { texte = "Ouverture dans"; compte = duree(ouv - sec); }
+  else if (sec < debut) { cls = "warn"; texte = `Range en formation · pas d'entrée avant ${heureTxt(cfg.debut)} ·`; compte = duree(debut - sec); }
+  else if (sec < fin) { cls = "ok"; texte = `Entrées permises · tout fermer à ${heureTxt(cfg.ferme_a)} dans`; compte = duree(ferme - sec); }
+  else if (sec < ferme) { cls = ferme - sec <= 600 ? "bad" : "warn"; texte = `Plus d'entrées · tout fermer${pos} dans`; compte = duree(ferme - sec); }
+  else if (sec < clot) { cls = "bad"; texte = `${heureTxt(cfg.ferme_a)} : TOUT FERMER MAINTENANT${pos}`; }
+  else texte = "Marché fermé pour aujourd'hui";
+
+  const semaine = jour !== "Sat" && jour !== "Sun";
+  useEffect(() => {
+    if (!semaine) return;
+    if (sec >= ferme - 600 && sec < ferme) rappel("10min", `Tout fermer dans 10 minutes (${heureTxt(cfg.ferme_a)})${pos}.`);
+    if (sec >= ferme && sec < clot) rappel("ferme", `Il est ${heureTxt(cfg.ferme_a)} : ferme toutes tes positions${pos}.`);
+  }, [Math.floor(sec / 30)]);
+  useEffect(() => {   // l'onglet clignote aussi dans la barre du navigateur
+    document.title = cls === "bad" ? "⚠ TOUT FERMER · Mon tableau de bord trading" : "Mon tableau de bord trading";
+  }, [cls]);
+
+  async function activer() {
+    bip();   // le clic débloque aussi le son pour la suite
+    if ("Notification" in window) setPerm(await Notification.requestPermission());
+  }
+  return html`
+    <div class=${"horloge " + cls} role="timer" aria-live="off">
+      <span>${texte} ${compte && html`<span class="compte num">${compte}</span>`}</span>
+      ${perm !== "granted" && perm !== "absent" && html`<button type="button" class="mini" onClick=${activer}
+        title="Son et notification à 15 h 45 et 15 h 55">${perm === "denied" ? "Notifications bloquées" : "Activer les rappels"}</button>`}
+    </div>`;
+}
+
+// ---------- KPI ----------
+function Barre({ p, label }) {
+  const cls = "bar" + (p >= 100 ? " bad" : p >= 66 ? " warn" : "");
+  return html`<div class=${cls} role="progressbar" aria-label=${label} aria-valuemin="0" aria-valuemax="100"
+    aria-valuenow=${Math.round(p)}><i style=${{ width: Math.min(100, p) + "%" }}></i></div>`;
+}
+
+function Kpis({ jour, trades, alpaca }) {
+  const fermes = trades.filter((t) => t.sortie != null);
+  const total = fermes.reduce((s, t) => s + pnl(t), 0);
+  const gagnants = fermes.filter((t) => pnl(t) > 0).length;
+  const a = alpaca?.data?.configure ? alpaca.data.compte : null;
+  return html`
+    <div class="kpis">
+      <div class="kpi"><div class="l">Risque du jour</div><div class="v">${money(jour.risque)}</div>
+        <div class="s">sur ${money(jour.max)}</div><${Barre} label="Risque du jour" p=${jour.max > 0 ? (jour.risque / jour.max) * 100 : 100} /></div>
+      <div class="kpi"><div class="l">Trades du jour</div><div class="v">${jour.n} / ${jour.tmax}</div>
+        <div class="s">${dateLongue(aujourdhui())}</div><${Barre} label="Trades du jour" p=${jour.tmax > 0 ? (jour.n / jour.tmax) * 100 : 100} /></div>
+      <div class=${"kpi " + (jour.limite ? "bad" : "ok")} role="status"><div class="l">Statut</div>
+        <div class="v">${jour.limite ? "Limite atteinte" : "Tu peux trader"}</div>
+        <div class="s">${jour.limite ? "on arrête pour aujourd'hui" : "dans tes règles"}</div></div>
+      <div class="kpi"><div class="l">Compte Alpaca (Paper)</div><div class="v">${a ? money(a.valeur) : "–"}</div>
+        <div class="s">${a ? "lecture seule" : alpaca?.erreur ? "erreur de lecture" : "non connecté (onglet Règles)"}</div></div>
+      <div class="kpi"><div class="l">Alpaca · gain du jour</div><div class=${"v " + classeGain(a?.gain_jour)}>${a ? signed(a.gain_jour) : "–"}</div>
+        <div class="s">${a ? (alpaca.data.positions.length + " position(s)") : ""}</div></div>
+      <div class="kpi"><div class="l">Mon bilan (journal)</div><div class=${"v " + classeGain(total)}>${fermes.length ? signed(total) : "–"}</div>
+        <div class="s">${fermes.length ? `${Math.round((gagnants / fermes.length) * 100)} % gagnants · ${fermes.length} trades` : "aucun trade fermé"}</div></div>
+    </div>`;
+}
+
+// ---------- liste à surveiller (scan) ----------
+const SIGNAUX = { breakout_20d: "Record 20 jours", bull_flag: "Drapeau haussier", reclaim_ma20: "Repasse la moyenne 20 j",
+  oversold: "Survendu", oversold_bounce: "Rebond après survente" };
+
+function Liste({ etat, lancer, sel, choisir }) {
+  const scan = etat?.dernier;
+  const enCours = etat?.etat === "en_cours";
+  const r = scan?.resume;
+  const m = enCours ? { texte: etat.message } : etat?.etat === "erreur" ? { texte: etat.message, type: "err" } : null;
+  return html`
+    <section class="card liste" aria-labelledby="t-scan">
+      <div class="row entre">
+        <h2 id="t-scan">À surveiller</h2>
+        <button class="primary mini" disabled=${enCours} onClick=${lancer}>${enCours ? "Scan…" : "Lancer le scan"}</button>
+      </div>
+      <${Msg} m=${m} />
+      ${scan ? html`<div class="muted small">${r.montrees} sur ${r.abordables} abordables · ${r.trouvees} trouvées sur ${r.lues.toLocaleString("fr-CA")}
+          · clôture ${(scan.cloture || "").replace(" close", "")}</div>`
+        : !enCours && html`<div class="muted small">Aucun scan. Lance-le avant 9 h 30.</div>`}
+      ${scan?.lignes.length > 0 && html`
+        <ul>${scan.lignes.map((l) => html`
+          <li key=${l.symbole}><button type="button" aria-current=${sel === l.symbole} onClick=${() => choisir(l)} title=${l.nom}
+            aria-label=${`${l.symbole}, ${money(l.prix)}, ${l.signaux.map((x) => SIGNAUX[x] || x).join(", ")} : graphique et plan`}>
+            <span class="sym">${l.symbole}</span><span class="num">${money(l.prix)}</span>
+            <span class="sig">${l.signaux.map((s) => SIGNAUX[s] || s).join(", ")} · RSI ${l.rsi == null ? "–" : nf1.format(l.rsi)}</span>
+          </button></li>`)}</ul>`}
+      <p class="muted small" style=${{ margin: "8px 0 0" }}>Une liste de graphiques qui suivent une règle, pas une liste d'achats.</p>
+    </section>`;
+}
+
+// ---------- graphique en bougies ----------
+function heureCourte(t, vue) {
+  const d = new Date(t * 1000);
+  return vue === "5m" ? d.toLocaleTimeString("fr-CA", { timeZone: TZ, hour: "2-digit", minute: "2-digit" })
+                      : d.toLocaleDateString("fr-CA", { timeZone: TZ, day: "numeric", month: "short" });
+}
+
+function Bougies({ data, vue, plan }) {
+  const box = useRef(null), bulle = useRef(null);
+  const W = useLargeur(box);
+  useEffect(() => {
+    const svg = d3.select(box.current).select("svg");
+    svg.selectAll("*").remove();
+    const b = data?.bougies || [];
+    const H = box.current.clientHeight;
+    if (!W || !b.length) return;
+    const m = { t: 10, r: 62, b: 22, l: 6 }, volH = Math.round(H * 0.16);
+    const C = { up: css("--ok"), down: css("--bad"), acc: css("--accent"), muted: css("--muted"), line: css("--line") };
+    const lignes = plan ? [{ v: plan.entree, c: C.acc, n: "Entrée" }, { v: plan.stop, c: C.down, n: "Stop" }, { v: plan.cible, c: C.up, n: "Cible" }] : [];
+    let lo = d3.min(b, (d) => d.l), hi = d3.max(b, (d) => d.h);
+    const marge = (hi - lo) * 0.6;   // une ligne du plan trop loin des bougies écraserait le graphique
+    for (const l of lignes) if (l.v >= lo - marge && l.v <= hi + marge) { lo = Math.min(lo, l.v); hi = Math.max(hi, l.v); }
+    const x = d3.scaleBand().domain(d3.range(b.length)).range([m.l, W - m.r]).padding(0.28);
+    const y = d3.scaleLinear().domain([lo, hi]).nice().range([H - m.b - volH - 8, m.t]);
+    const yv = d3.scaleLinear().domain([0, d3.max(b, (d) => d.v) || 1]).range([H - m.b, H - m.b - volH]);
+    const cx = (i) => x(i) + x.bandwidth() / 2;
+    svg.attr("aria-label", `Graphique ${data.symbole}, ${vue === "5m" ? "bougies de 5 minutes" : "bougies quotidiennes"}, dernier ${money(b[b.length - 1].c)}`);
+
+    svg.append("g").attr("class", "axe").attr("transform", `translate(${W - m.r},0)`)
+      .call(d3.axisRight(y).ticks(6).tickSize(-(W - m.r - m.l)).tickFormat((v) => nf2.format(v)))
+      .call((g) => g.select(".domain").remove())
+      .call((g) => g.selectAll(".tick line").attr("stroke", C.line).attr("stroke-opacity", 0.7));
+    const pas = Math.max(1, Math.ceil(b.length / Math.max(2, Math.floor(W / 90))));
+    svg.append("g").attr("class", "axe").attr("transform", `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).tickValues(d3.range(0, b.length, pas)).tickFormat((i) => heureCourte(b[i].t, vue)).tickSizeOuter(0));
+
+    svg.append("g").selectAll("rect").data(b).join("rect")
+      .attr("x", (d, i) => x(i)).attr("width", x.bandwidth()).attr("y", (d) => yv(d.v || 0)).attr("height", (d) => yv(0) - yv(d.v || 0))
+      .attr("fill", (d) => d.c >= d.o ? C.up : C.down).attr("opacity", 0.28);
+    if (data.veille && data.veille >= y.domain()[0] && data.veille <= y.domain()[1] && vue === "5m")
+      svg.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(data.veille)).attr("y2", y(data.veille))
+        .attr("stroke", C.muted).attr("stroke-dasharray", "1 4");
+    const g = svg.append("g");
+    g.selectAll("line").data(b).join("line").attr("x1", (d, i) => cx(i)).attr("x2", (d, i) => cx(i))
+      .attr("y1", (d) => y(d.h)).attr("y2", (d) => y(d.l)).attr("stroke", (d) => d.c >= d.o ? C.up : C.down);
+    g.selectAll("rect").data(b).join("rect").attr("x", (d, i) => x(i)).attr("width", x.bandwidth())
+      .attr("y", (d) => y(Math.max(d.o, d.c))).attr("height", (d) => Math.max(1, Math.abs(y(d.o) - y(d.c))))
+      .attr("fill", (d) => d.c >= d.o ? C.up : C.down);
+
+    const visibles = lignes.filter((l) => l.v >= y.domain()[0] && l.v <= y.domain()[1]).sort((a, b) => y(a.v) - y(b.v));
+    visibles.forEach((l, k) => { l.ty = Math.max(y(l.v), k ? visibles[k - 1].ty + 19 : -Infinity); });  // étiquettes sans chevauchement
+    for (const l of visibles) {
+      svg.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(l.v)).attr("y2", y(l.v))
+        .attr("stroke", l.c).attr("stroke-width", 1.5).attr("stroke-dasharray", "6 4");
+      const tag = svg.append("g").attr("transform", `translate(${W - m.r + 2},${l.ty})`);
+      tag.append("rect").attr("x", 0).attr("y", -9).attr("width", m.r - 4).attr("height", 18).attr("rx", 4).attr("fill", l.c);
+      tag.append("text").attr("x", 5).attr("y", 4).attr("fill", "#fff").attr("font-size", 11).attr("font-weight", 600).text(nf2.format(l.v));
+    }
+
+    const croix = svg.append("line").attr("stroke", C.muted).attr("stroke-dasharray", "3 3").attr("y1", m.t).attr("y2", H - m.b).attr("opacity", 0);
+    const tip = bulle.current;
+    svg.append("rect").attr("x", m.l).attr("y", 0).attr("width", W - m.r - m.l).attr("height", H).attr("fill", "transparent")
+      .on("pointermove", (ev) => {
+        const [px] = d3.pointer(ev);
+        const i = Math.max(0, Math.min(b.length - 1, Math.floor((px - m.l) / x.step())));
+        const d = b[i];
+        croix.attr("x1", cx(i)).attr("x2", cx(i)).attr("opacity", 1);
+        tip.textContent = "";
+        const s = document.createElement("strong");
+        s.textContent = new Date(d.t * 1000).toLocaleString("fr-CA", { timeZone: TZ, dateStyle: "medium", ...(vue === "5m" ? { timeStyle: "short" } : {}) });
+        tip.append(s, document.createElement("br"),
+          `O ${nf2.format(d.o)}  H ${nf2.format(d.h)}  B ${nf2.format(d.l)}  F ${nf2.format(d.c)}`, document.createElement("br"),
+          `Volume ${(d.v || 0).toLocaleString("fr-CA")}`);
+        tip.style.left = Math.min(Math.max(cx(i) + 12, 0), W - 230) + "px";
+        tip.style.top = "8px"; tip.style.opacity = 1;
+      })
+      .on("pointerleave", () => { croix.attr("opacity", 0); tip.style.opacity = 0; });
+  }, [data, W, plan, vue]);
+  return html`<div class="bougies" ref=${box}><svg role="img"></svg><div class="bulle" ref=${bulle}></div></div>`;
+}
+
+function CarteGraph({ sel, plan, preparer }) {
+  const [vue, setVue] = useState("5m");
+  const [etat, setEtat] = useState(null);
+  useEffect(() => {
+    if (!sel) return;
+    let fini = false;
+    setEtat({ charge: true });
+    api("GET", `/api/graph?symbole=${encodeURIComponent(sel.symbole)}&vue=${vue}`)
+      .then((d) => !fini && setEtat({ data: d })).catch((e) => !fini && setEtat({ erreur: e.message }));
+    return () => { fini = true; };
+  }, [sel?.symbole, vue]);
+  if (!sel) return html`<section class="card"><div class="vide">Choisis une action dans la liste « À surveiller » pour voir son graphique.</div></section>`;
+  const d = etat?.data, b = d?.bougies || [];
+  const dernier = b.length ? b[b.length - 1].c : sel.prix;
+  const ref = vue === "5m" ? d?.veille : b.length > 1 ? b[b.length - 2].c : null;
+  const varPct = dernier && ref ? ((dernier - ref) / ref) * 100 : null;
+  const p = plan?.symbole === sel.symbole ? plan.data?.plan : null;
+  return html`
+    <section class="card" aria-labelledby="t-graph">
+      <div class="graph-tete">
+        <h2 id="t-graph" style=${{ fontSize: "1.25rem" }}>${sel.symbole}</h2>
+        <span class="prix num">${money(dernier)}</span>
+        <span class=${"num " + classeGain(varPct)}>${pct(varPct)}</span>
+        <span class="muted small" style=${{ flex: "1 1 200px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>${sel.nom || ""}</span>
+        <div class="seg" role="group" aria-label="Période">
+          <button type="button" aria-pressed=${vue === "5m"} onClick=${() => setVue("5m")}>5 min · séance</button>
+          <button type="button" aria-pressed=${vue === "jour"} onClick=${() => setVue("jour")}>Jour · 6 mois</button>
+        </div>
+        <button type="button" class="primary mini" onClick=${() => preparer(sel)} disabled=${plan?.charge}>${plan?.charge && plan.symbole === sel.symbole ? "Plan…" : "Préparer le plan"}</button>
+      </div>
+      ${etat?.erreur ? html`<div class="vide">${etat.erreur}</div>`
+        : !d ? html`<div class="vide">Chargement du graphique…</div>`
+        : !b.length ? html`<div class="vide">Pas de bougies pour cette période.</div>`
+        : html`<${Bougies} data=${d} vue=${vue} plan=${p} />`}
+      <div class="legende">
+        ${p ? html`<span style=${{ color: "var(--accent)" }}><i></i>Entrée ${money(p.entree)}</span>
+          <span style=${{ color: "var(--bad)" }}><i></i>Stop ${money(p.stop)}</span>
+          <span style=${{ color: "var(--ok)" }}><i></i>Cible ${money(p.cible)}</span>`
+          : html`<span>Clique « Préparer le plan » pour dessiner l'entrée, le stop et la cible.</span>`}
+        ${vue === "5m" && html`<span>Pointillé fin : clôture de la veille</span>`}
+        <span>Données Yahoo (gratuites, peuvent avoir du retard)</span>
+      </div>
+    </section>`;
+}
+
+// ---------- plan (trader-entry + trader-exit + trader-news) ----------
+const TAGS = { earnings: "Résultats", analyst: "Analyste", legal: "Justice", deal: "Acquisition", capital: "Capital",
+  people: "Dirigeants", risk: "Risque", halt: "Arrêt de cotation", regulatory: "Réglementation", macro: "Macro" };
+const TAGS_DANGER = ["earnings", "legal", "risk", "halt"];
+
+function statutPlan(p) {
+  const e = p.entree || {};
+  if (p.mode === "declenche") return { cls: "ok", titre: `Signal d'entrée à ${e.heure} : une bougie a clôturé au-dessus du haut du range (${money(e.range_haut)}).` };
+  if (p.mode === "a_lavance") return { cls: "", titre: `Pas encore de signal. Plan prêt : entre seulement si une bougie de 5 min clôture au-dessus de ${money(e.range_haut)}.` };
+  if (e.statut === "expired") return { cls: "bad", titre: "Trop tard : pas de signal avant la fin des entrées. On passe pour aujourd'hui." };
+  if (e.statut === "no-data") return { cls: "", titre: "Marché fermé" + (e.prochaine_ouverture ? ` : prochaine ouverture ${e.prochaine_ouverture.replace(" ", " à ")} (heure de New York).` : ".") + " Reclique après 9 h 45." };
+  return { cls: "", titre: "Le range d'ouverture se forme (9 h 30 – 9 h 45). Reclique après 9 h 45." };
+}
+
+function CartePlan({ etat, cfg }) {
+  if (!etat) return null;
+  const { symbole, charge, data, erreur } = etat;
+  let corps;
+  if (charge) corps = html`<p class="msg" role="status">Trader entry, Trader exit et Trader news travaillent sur ${symbole}…</p>`;
+  else if (erreur) corps = html`<p class="msg err" role="alert">${erreur}</p>`;
+  else {
+    const st = statutPlan(data), p = data.plan, n = data.nouvelles;
+    const taille = p ? tailleMax(cfg, p.entree, p.stop) : 0;
+    const danger = (n?.items || []).flatMap((i) => i.tags || []).filter((t) => TAGS_DANGER.includes(t));
+    const mv = n?.mouvement;
+    corps = html`
+      <div class=${"statut " + st.cls} role="status">${st.titre}</div>
+      ${data.entree?.raison && html`<p class="muted small" style=${{ margin: "5px 0 0" }}>Trader entry : ${data.entree.raison}</p>`}
+      ${p && html`
+        <div class="plan-chiffres num">
+          <div><div class="muted small">Entrée</div><strong>${money(p.entree)}</strong></div>
+          <div><div class="muted small">Stop (milieu du range)</div><strong>${money(p.stop)}</strong></div>
+          <div><div class="muted small">Cible (2R)</div><strong>${money(p.cible)}</strong></div>
+          <div><div class="muted small">Risque / action</div><strong>${money(p.entree - p.stop)}</strong></div>
+          <div><div class="muted small">Actions</div><strong>${taille}</strong>
+            <div class="muted small">risque ${Math.floor(cfg.perte_max_trade / (p.entree - p.stop) + 1e-9)} · budget ${Math.floor(cfg.budget * (1 - cfg.reserve_pct / 100) / p.entree + 1e-9)}</div></div>
+          <div><div class="muted small">Tout fermer à</div><strong>${heureTxt(p.ferme_a || cfg.ferme_a)}</strong></div>
+        </div>
+        ${taille === 0 && html`<div class="alerte">Trop cher pour tes règles : même 1 action dépasse ta perte max (${money(cfg.perte_max_trade)}) ou ton budget.</div>`}
+        <p class="small" style=${{ margin: 0 }}>Le ticket à droite est rempli. Vérifie-le avant de le noter.</p>`}
+      ${danger.length > 0 && html`<div class="alerte">Attention : nouvelles sensibles (${[...new Set(danger)].map((t) => TAGS[t]).join(", ")}). Lis-les avant de décider.</div>`}
+      <h3 style=${{ fontSize: ".95rem", margin: "12px 0 0" }}>Nouvelles (48 h)
+        ${mv && html` <span class=${"small " + classeGain(mv.pct)}>· ${money(mv.price)} (${pct(mv.pct)})</span>`}</h3>
+      ${!n ? html`<p class="muted small">Pas de nouvelles disponibles.</p>`
+        : n.items.length === 0 ? html`<p class="muted small">Aucun titre dans les 48 dernières heures.</p>`
+        : html`<ul class="nouvelles">${n.items.map((i) => html`
+            <li key=${i.link || i.title} class="small">
+              ${(i.tags || []).map((t) => html`<span key=${t} class=${"pill" + (TAGS_DANGER.includes(t) ? " warn" : "")} style=${{ marginRight: 6 }}>${TAGS[t] || t}</span>`)}
+              <a href=${i.link} target="_blank" rel="noopener noreferrer">${i.title}</a>
+              <span class="muted"> · ${i.time ? new Date(i.time).toLocaleString("fr-CA", { timeZone: TZ, dateStyle: "short", timeStyle: "short" }) : ""}</span>
+            </li>`)}</ul>`}
+      <p class="muted small" style=${{ marginBottom: 0 }}>Les titres sont des pistes, pas des faits. Rien ici n'est un conseil.</p>
+      ${data.erreurs.map((x) => html`<p key=${x} class="msg err">${x}</p>`)}`;
+  }
+  return html`<section class="card" aria-labelledby="t-plan"><h2 id="t-plan">Plan pour ${symbole}</h2>${corps}</section>`;
+}
+
+// ---------- ticket : ajouter un trade ----------
+const VIDE = { symbole: "", actions: "", entree: "", stop: "", cible: "", sortie: "", note: "" };
+
+function Ticket({ cfg, onAjout, prefill }) {
+  const [f, setF] = useState(() => ({ ...VIDE, date: aujourdhui() }));
+  const [m, setM] = useState(null);
+  const set = (k) => (ev) => setF({ ...f, [k]: ev.target.value });
+  useEffect(() => { if (prefill) { setF({ ...VIDE, date: aujourdhui(), ...prefill }); setM(null); } }, [prefill]);
+
+  const e = toNum(f.entree), s = toNum(f.stop), n = toNum(f.actions) || 0;
+  const rpa = e && s ? e - s : null;
+  const dispo = cfg.budget * (1 - cfg.reserve_pct / 100);
+  const valide = rpa != null && rpa > 0;
+  const risque = valide ? rpa * n : null, montant = valide ? e * n : null;
+  const trop = rpa != null && (!valide || risque > cfg.perte_max_trade + 1e-9 || montant > dispo + 1e-9);
+
+  async function envoyer(ev) {
+    ev.preventDefault();
+    const t = { date: f.date, symbole: f.symbole.trim().toUpperCase(), actions: toNum(f.actions), entree: e, stop: s,
+      cible: toNum(f.cible), sortie: toNum(f.sortie), note: f.note.trim() };
+    if (!t.date || !t.symbole || !t.actions || !t.entree || !t.stop) return setM({ texte: "Remplis la date, le symbole, les actions, l'entrée et le stop.", type: "err" });
+    if (t.stop >= t.entree) return setM({ texte: "Le stop doit être sous le prix d'entrée.", type: "err" });
+    try {
+      await api("POST", "/api/trades", t);
+      setM({ texte: "Trade noté : " + t.symbole + ".", type: "ok" });
+      setF({ ...VIDE, date: aujourdhui() });
+      onAjout();
+    } catch (err) { setM({ texte: err.message, type: "err" }); }
+  }
+
+  const champ = (k, label, extra = {}) => html`
+    <label>${label}<input type="number" step="0.01" min="0.01" value=${f[k]} onChange=${set(k)} ...${extra} /></label>`;
+  return html`
+    <section class="card ticket" aria-labelledby="t-ajout">
+      <h2 id="t-ajout">Noter un trade</h2>
+      <form class="form" noValidate onSubmit=${envoyer} id="f-trade">
+        <label>Date<input type="date" value=${f.date} onChange=${set("date")} required /></label>
+        <label>Symbole<input value=${f.symbole} onChange=${set("symbole")} autoComplete="off" placeholder="AAPL" style=${{ textTransform: "uppercase" }} /></label>
+        ${champ("actions", "Actions", { step: 1, min: 1 })}
+        ${champ("entree", "Entrée ($)")}
+        ${champ("stop", "Stop ($)")}
+        ${champ("cible", "Cible ($)")}
+        ${champ("sortie", "Sortie ($, optionnel)")}
+        <span></span>
+        <label class="large">Note<textarea rows="2" value=${f.note} onChange=${set("note")} placeholder="Pourquoi ce trade ? Quel signal ?"></textarea></label>
+      </form>
+      <div class=${"apercu num" + (trop ? " bad" : "")} aria-live="polite">
+        <div>Risque / action</div><strong>${rpa == null ? "–" : valide ? money(rpa) : "stop trop haut"}</strong>
+        <div>Actions max</div><strong>${valide ? Math.floor(cfg.perte_max_trade / rpa + 1e-9) : "–"}</strong>
+        <div>Risque total</div><strong>${valide ? money(risque) + " / " + money(cfg.perte_max_trade) : "–"}</strong>
+        <div>Investi</div><strong>${valide ? money(montant) + " / " + money(dispo) : "–"}</strong>
+      </div>
+      <div class="row">
+        <button class="primary" type="submit" form="f-trade">Noter le trade</button>
+        <${Msg} m=${m} />
+      </div>
+    </section>`;
+}
+
+// ---------- positions Alpaca (lecture seule) ----------
+function Positions({ etat, trades, maj, voir }) {
+  const d = etat?.data;
+  const ouverts = new Set(trades.filter((t) => t.sortie == null).map((t) => t.symbole));
+  let corps;
+  if (!etat || (etat.charge && !d)) corps = html`<p class="muted small">Lecture…</p>`;
+  else if (etat.erreur) corps = html`<p class="msg err" role="alert">${etat.erreur}</p>`;
+  else if (!d.configure) corps = html`<p class="muted small">Non connecté. Voir l'onglet Règles pour mettre tes clés Paper.</p>`;
+  else if (!d.positions.length) corps = html`<p class="muted small">Aucune position ouverte · cash ${money(d.compte.cash)}</p>`;
+  else corps = html`
+    <div class="scroll"><table>
+      <thead><tr><th>Symbole</th><th class="r">Qté</th><th class="r">Prix</th><th class="r">Gain</th><th></th></tr></thead>
+      <tbody>${d.positions.map((p) => html`
+        <tr key=${p.symbole}>
+          <td><button type="button" class="lien" onClick=${() => voir(p)}>${p.symbole}</button></td>
+          <td class="r">${p.actions}</td><td class="r">${money(p.prix)}</td>
+          <td class=${"r " + classeGain(p.gain)}>${signed(p.gain)}</td>
+          <td>${ouverts.has(p.symbole) ? html`<span class="pill ok">Noté</span>` : html`<span class="pill warn">Pas noté</span>`}</td>
+        </tr>`)}</tbody>
+    </table></div>`;
+  return html`
+    <section class="card" aria-labelledby="t-pos">
+      <div class="row entre entete"><h2 id="t-pos">Positions Alpaca <span class="pill">Paper · lecture</span></h2>
+        <button type="button" class="mini" onClick=${maj} disabled=${etat?.charge}>Actualiser</button></div>
+      ${corps}
+      <p class="muted small" style=${{ margin: "6px 0 0" }}>Les achats et ventes se font sur Alpaca, jamais ici.</p>
+    </section>`;
+}
+
+// ---------- bilan ----------
+function CourbeBilan({ fermes }) {
+  const box = useRef(null), bulle = useRef(null);
+  const W = useLargeur(box);
+  useEffect(() => {
+    const H = 260, m = { t: 12, r: 14, b: 26, l: 62 };
+    const svg = d3.select(box.current).select("svg");
+    svg.selectAll("*").remove();
+    if (!W || !fermes.length) return;
+    let cumul = 0;
+    const pts = [{ i: 0, v: 0 }].concat(fermes.map((t, k) => ({ i: k + 1, v: (cumul += pnl(t)), t })));
+    const x = d3.scaleLinear().domain([0, Math.max(1, pts.length - 1)]).range([m.l, W - m.r]);
+    const [lo, hi] = d3.extent(pts, (d) => d.v);
+    const y = d3.scaleLinear().domain([Math.min(0, lo), Math.max(0, hi)]).nice().range([H - m.b, m.t]);
+    const coul = css(cumul >= 0 ? "--ok" : "--bad");
+    svg.attr("aria-label", "Gain cumulé trade après trade : " + signed(cumul));
+    svg.append("g").attr("class", "axe").attr("transform", `translate(0,${H - m.b})`)
+      .call(d3.axisBottom(x).ticks(Math.min(pts.length - 1, Math.floor(W / 60))).tickFormat(d3.format("d")));
+    svg.append("g").attr("class", "axe").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(money));
+    svg.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", css("--muted")).attr("stroke-dasharray", "3 3");
+    svg.append("path").datum(pts).attr("fill", "none").attr("stroke", coul).attr("stroke-width", 2)
+      .attr("d", d3.line().x((d) => x(d.i)).y((d) => y(d.v)));
+    const b = bulle.current;
+    svg.selectAll("circle").data(pts.slice(1)).join("circle")
+      .attr("cx", (d) => x(d.i)).attr("cy", (d) => y(d.v)).attr("r", 4).attr("fill", coul).attr("tabindex", 0)
+      .on("mouseenter focus", (ev, d) => {
+        b.textContent = "";
+        const s = document.createElement("strong"); s.textContent = `Trade ${d.i} · ${d.t.symbole}`;
+        b.append(s, document.createElement("br"), `${d.t.date} · ${signed(pnl(d.t))} · ${fmtR(rMult(d.t))}`,
+          document.createElement("br"), "Cumul : " + signed(d.v));
+        b.style.left = Math.min(Math.max(x(d.i) - 70, 0), W - 190) + "px";
+        b.style.top = Math.max(0, y(d.v) - 72) + "px"; b.style.opacity = 1;
+      })
+      .on("mouseleave blur", () => { b.style.opacity = 0; });
+  }, [fermes, W]);
+  return html`<div id="graph-bilan" ref=${box} style=${{ display: fermes.length ? "" : "none" }}><svg role="img"></svg><div class="bulle" ref=${bulle}></div></div>`;
+}
+
+function Bilan({ trades }) {
+  const fermes = trades.filter((t) => t.sortie != null).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  const total = fermes.reduce((s, t) => s + pnl(t), 0);
+  const gagnants = fermes.filter((t) => pnl(t) > 0).length;
+  const n = fermes.length;
+  return html`
+    <section class="card" aria-labelledby="t-bilan">
+      <h2 id="t-bilan">Mon bilan</h2>
+      <div class="kpis" style=${{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
+        <div class="kpi"><div class="l">Gain ou perte total</div><div class=${"v " + classeGain(total)}>${n ? signed(total) : "–"}</div></div>
+        <div class="kpi"><div class="l">Taux de réussite</div><div class="v">${n ? `${Math.round((gagnants / n) * 100)} %` : "–"}</div><div class="s">${n ? `${gagnants} sur ${n}` : ""}</div></div>
+        <div class="kpi"><div class="l">R moyen</div><div class="v">${n ? fmtR(fermes.reduce((s, t) => s + rMult(t), 0) / n) : "–"}</div></div>
+      </div>
+      ${!n && html`<p class="muted small">Le graphique apparaît dès ton premier trade fermé.</p>`}
+      <${CourbeBilan} fermes=${fermes} />
+    </section>`;
+}
+
+// ---------- journal ----------
+function LigneJournal({ t, onChange, onErreur }) {
+  const [sortie, setSortie] = useState("");
+  const [arme, setArme] = useState(false);
+  useEffect(() => { if (!arme) return; const id = setTimeout(() => setArme(false), 4000); return () => clearTimeout(id); }, [arme]);
+  async function fermer() {
+    if (!(Number(sortie) > 0)) return onErreur("Indique le prix de sortie de " + t.symbole + ".");
+    try { await api("POST", `/api/trades/${t.id}/fermer`, { sortie: Number(sortie) }); onChange(); }
+    catch (e) { onErreur(e.message); }
+  }
+  async function supprimer() {
+    if (!arme) return setArme(true);   // 1er clic : on arme ; 2e clic dans les 4 s : on supprime
+    try { await api("DELETE", "/api/trades/" + t.id); onChange(); }
+    catch (e) { onErreur(e.message); }
+  }
+  const g = pnl(t), cls = classeGain(g);
+  return html`
+    <tr>
+      <td>${t.date}</td><td><strong>${t.symbole}</strong></td><td class="r">${t.actions}</td>
+      <td class="r">${money(t.entree)}</td><td class="r">${money(t.stop)}</td><td class="r">${money(t.cible)}</td>
+      <td class="r">${t.sortie != null ? money(t.sortie) : html`
+        <div class="row" style=${{ justifyContent: "flex-end", flexWrap: "nowrap" }}>
+          <input type="number" step="0.01" min="0.01" class="inline-sortie" placeholder="Sortie"
+            aria-label=${"Sortie " + t.symbole} value=${sortie} onChange=${(e) => setSortie(e.target.value)} />
+          <button type="button" onClick=${fermer}>Fermer</button>
+        </div>`}</td>
+      <td class=${"r " + cls}>${g == null ? html`<span class="pill">Ouvert</span>` : signed(g)}</td>
+      <td class=${"r " + cls}>${fmtR(rMult(t))}</td>
+      <td class="small">${t.note}</td>
+      <td><button type="button" class=${"danger" + (arme ? " armed" : "")} onClick=${supprimer}>${arme ? "Confirmer ?" : "Supprimer"}</button></td>
+    </tr>`;
+}
+
+function Journal({ trades, onChange }) {
+  const [erreur, setErreur] = useState(null);
+  const change = () => { setErreur(null); onChange(); };
+  return html`
+    <section class="card" aria-labelledby="t-journal">
+      <h2 id="t-journal">Mon journal</h2>
+      ${erreur && html`<p class="msg err" role="alert">${erreur}</p>`}
+      ${!trades.length ? html`<p class="muted small">Aucun trade noté pour l'instant.</p>` : html`
+        <div class="scroll"><table>
+          <thead><tr><th>Date</th><th>Symbole</th><th class="r">Actions</th><th class="r">Entrée</th><th class="r">Stop</th>
+            <th class="r">Cible</th><th class="r">Sortie</th><th class="r">Gain/perte</th><th class="r">R</th><th>Note</th><th></th></tr></thead>
+          <tbody>${trades.map((t) => html`<${LigneJournal} key=${t.id} t=${t} onChange=${change} onErreur=${setErreur} />`)}</tbody>
+        </table></div>`}
+    </section>`;
+}
+
+// ---------- routine, règles, connexion Alpaca ----------
+const Routine = () => html`
+  <section class="card"><details open>
+    <summary>Ma routine</summary>
+    <ol class="etapes">
+      <li><strong>Avant 9 h 30</strong> : lancer le scan.</li>
+      <li><strong>Vers 10 h 15</strong> : choisir une action, cliquer « Préparer le plan ».</li>
+      <li>Fixer le stop et la cible <strong>avant</strong> d'acheter.</li>
+      <li>Noter le trade dans le ticket.</li>
+      <li><strong>Tout fermer à 15 h 55.</strong></li>
+    </ol>
+  </details></section>`;
+
+const CHAMPS_REGLES = [
+  ["budget", "Budget ($)", "number", 1], ["perte_max_trade", "Perte max par trade ($)", "number", 0.5],
+  ["perte_max_jour", "Perte max par jour ($)", "number", 0.5], ["trades_max_jour", "Trades max par jour", "number", 1],
+  ["reserve_pct", "Réserve (%)", "number", 1], ["debut", "Début des entrées", "time"], ["fin", "Fin des entrées", "time"],
+  ["ferme_a", "Tout fermer à", "time"],
+];
+
+function Regles({ cfg, onSave }) {
+  const [f, setF] = useState(cfg);
+  const [m, setM] = useState(null);
+  useEffect(() => setF(cfg), [cfg]);
+  async function envoyer(ev) {
+    ev.preventDefault();
+    const doc = { ...f };
+    for (const [k, , type] of CHAMPS_REGLES) if (type === "number") doc[k] = Number(doc[k]);
+    try { onSave(await api("POST", "/api/config", doc)); setM({ texte: "Règles enregistrées.", type: "ok" }); }
+    catch (e) { setM({ texte: e.message, type: "err" }); }
+  }
+  return html`
+    <section class="card" aria-labelledby="t-regles">
+      <h2 id="t-regles">Mes règles</h2>
+      <form class="form" noValidate onSubmit=${envoyer} id="f-regles">
+        ${CHAMPS_REGLES.map(([k, label, type, step]) => html`
+          <label key=${k}>${label}<input type=${type} step=${step} min=${type === "number" ? 0 : undefined}
+            value=${f[k]} onChange=${(e) => setF({ ...f, [k]: e.target.value })} /></label>`)}
+        <label>Mode<select value=${f.mode} onChange=${(e) => setF({ ...f, mode: e.target.value })}>
+          <option value="pratique">pratique (argent fictif)</option></select></label>
+      </form>
+      <div class="row" style=${{ marginTop: 12 }}>
+        <button class="primary" type="submit" form="f-regles">Enregistrer les règles</button>
+        <${Msg} m=${m} />
+      </div>
+    </section>`;
+}
+
+function ConnexionAlpaca({ etat, maj }) {
+  const d = etat?.data;
+  return html`
+    <section class="card" aria-labelledby="t-conn">
+      <div class="row entre entete"><h2 id="t-conn">Compte Alpaca <span class="pill">Paper · lecture seule</span></h2>
+        <button type="button" class="mini" onClick=${maj} disabled=${etat?.charge}>Actualiser</button></div>
+      ${etat?.erreur ? html`<p class="msg err" role="alert">${etat.erreur}</p>`
+        : d?.configure ? html`<p class="small">Connecté au compte <strong>${d.numero}</strong> (${d.statut}). Valeur ${money(d.compte.valeur)}, cash ${money(d.compte.cash)}.</p>`
+        : html`<p class="small">Pas encore connecté.</p>`}
+      <ol class="etapes small">
+        <li>Sur Alpaca (compte <strong>Paper</strong>), carte « API Keys » à droite : « Generate New Keys ». Copie la clé et le secret (le secret ne s'affiche qu'une fois).</li>
+        <li>Ouvre le fichier <code>${d?.fichier || "alpaca.env"}</code> et remplace le texte après <code>=</code> sur les deux lignes.</li>
+        <li>Enregistre, puis clique « Actualiser ».</li>
+      </ol>
+      <p class="muted small">Ne colle jamais tes clés dans un chat. L'application lit seulement ton compte Paper : elle n'envoie aucun ordre.</p>
+    </section>`;
+}
+
+// ---------- application ----------
+const ONGLETS = [["cockpit", "Cockpit"], ["journal", "Journal"], ["agents", "Agents"], ["regles", "Règles"]];
+
+function App() {
+  const [cfg, setCfg] = useState(null);
+  const [trades, setTrades] = useState([]);
+  const [scan, setScan] = useState(null);
+  const [erreur, setErreur] = useState(null);
+  const [onglet, setOnglet] = useState(() => (ONGLETS.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : "cockpit"));
+  const aller = (k) => { setOnglet(k); history.replaceState(null, "", "#" + k); window.scrollTo(0, 0); };
+
+  const majTrades = useCallback(() => api("GET", "/api/trades").then(setTrades).catch((e) => setErreur(e.message)), []);
+  const majScan = useCallback(() => api("GET", "/api/scan").then(setScan).catch((e) => setErreur(e.message)), []);
+  useEffect(() => { api("GET", "/api/config").then(setCfg).catch((e) => setErreur(e.message)); majTrades(); majScan(); }, []);
+  useEffect(() => {   // pendant un scan, on redemande l'état toutes les 2 s
+    if (scan?.etat !== "en_cours") return;
+    const id = setTimeout(majScan, 2000);
+    return () => clearTimeout(id);
+  }, [scan]);
+
+  const [alpaca, setAlpaca] = useState(null);
+  const majAlpaca = useCallback(() => {
+    setAlpaca((a) => ({ ...a, charge: true }));
+    api("GET", "/api/alpaca").then((data) => setAlpaca({ data })).catch((e) => setAlpaca({ erreur: e.message }));
+  }, []);
+  useEffect(() => { majAlpaca(); const id = setInterval(majAlpaca, 60000); return () => clearInterval(id); }, []);
+
+  const [sel, setSel] = useState(null);
+  useEffect(() => { if (!sel && scan?.dernier?.lignes?.length) setSel(scan.dernier.lignes[0]); }, [scan]);
+  const [plan, setPlan] = useState(null);
+  const [prefill, setPrefill] = useState(null);
+  async function preparer(l) {
+    const symbole = l.symbole;
+    setSel(l);
+    setPlan({ symbole, charge: true });
+    try {
+      const data = await api("POST", "/api/plan", { symbole });
+      setPlan({ symbole, data });
+      const p = data.plan;
+      if (p) {
+        const n = tailleMax(cfg, p.entree, p.stop);
+        setPrefill({ symbole, entree: String(p.entree), stop: String(p.stop), cible: String(p.cible), actions: n ? String(n) : "",
+          note: (data.mode === "declenche" ? "Signal ORB à " + data.entree.heure : "Plan à l'avance (entrée si clôture > " + money(p.entree) + ")")
+            + " · stop milieu du range, cible 2R (Trader entry/exit)." });
+      } else setPrefill({ symbole });
+    } catch (e) { setPlan({ symbole, erreur: e.message }); }
+  }
+  const choisir = (l) => preparer(l);   // un clic dans la liste : graphique + plan
+  const lancerScan = () => api("POST", "/api/scan", {}).then(setScan).catch((e) => setScan({ ...scan, etat: "erreur", message: e.message }));
+
+  if (erreur && !cfg) return html`<main><div class="card statut bad">
+    Le serveur ne répond pas. Relance l'application puis recharge la page. (${erreur})</div></main>`;
+  if (!cfg) return html`<main><p class="muted">Chargement…</p></main>`;
+
+  const jour = calculJour(trades, cfg);
+  const ouverts = Math.max(alpaca?.data?.positions?.length || 0, trades.filter((t) => t.sortie == null).length);
+  const pa = { jour, scan: scan?.dernier, trades, cfg, alpaca, aller };
+  return html`
+    <header class="topbar"><div class="in">
+      <div class="marque"><div class="logo"><${PixelIcone} px=${PRISE} /></div>
+        <div><h1>Mon tableau de bord trading</h1><div class="muted small">Mode ${cfg.mode} · aucun ordre n'est passé</div></div></div>
+      <${Horloge} cfg=${cfg} ouverts=${ouverts} />
+      <nav class="onglets" role="tablist" aria-label="Sections">
+        ${ONGLETS.map(([k, t]) => html`<button key=${k} type="button" role="tab" aria-selected=${onglet === k} onClick=${() => aller(k)}>${t}</button>`)}
+      </nav>
+    </div></header>
+    <main>
+      ${onglet === "cockpit" && html`
+        <${BandeAgents} ...${pa} />
+        <${Kpis} jour=${jour} trades=${trades} alpaca=${alpaca} />
+        <div class="cockpit">
+          <${Liste} etat=${scan} lancer=${lancerScan} sel=${sel?.symbole} choisir=${choisir} />
+          <div class="colonne">
+            <${CarteGraph} sel=${sel} plan=${plan} preparer=${preparer} />
+            <${CartePlan} etat=${plan} cfg=${cfg} />
+          </div>
+          <div class="colonne droite">
+            <${Ticket} cfg=${cfg} onAjout=${majTrades} prefill=${prefill} />
+            <${Positions} etat=${alpaca} trades=${trades} maj=${majAlpaca} voir=${(p) => setSel({ symbole: p.symbole, prix: p.prix })} />
+          </div>
+        </div>`}
+      ${onglet === "journal" && html`<${Bilan} trades=${trades} /><${Journal} trades=${trades} onChange=${majTrades} />`}
+      ${onglet === "agents" && html`<${Agents} ...${pa} /><${Routine} />`}
+      ${onglet === "regles" && html`<div class="deux"><${Regles} cfg=${cfg} onSave=${setCfg} /><${ConnexionAlpaca} etat=${alpaca} maj=${majAlpaca} /></div><${Routine} />`}
+      <footer class="muted small">Outil de suivi personnel. Ce n'est pas un conseil financier. Données : Yahoo Finance via day-trader-skill (licence MIT).</footer>
+    </main>`;
+}
+
+createRoot(document.getElementById("root")).render(html`<${App} />`);
+</script>
+</body>
+</html>

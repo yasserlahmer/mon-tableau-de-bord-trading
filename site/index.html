@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon tableau de bord trading · Télécharger pour Windows</title>
+<meta name="description" content="Tableau de bord local et gratuit pour suivre et noter du day trading en mode pratique : scan, graphiques en bougies, plan entrée / stop / cible, journal. Aucun ordre n'est passé.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #eef0f3; --panel: #fff; --fg: #15171b; --muted: #5d636e; --line: #e1e4e9; --accent: #2f6fde; --ok: #12945a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0c0d10; --panel: #15171b; --fg: #eceef2; --muted: #9a9fa9; --line: #262a31; --accent: #6b9cf5; --ok: #34d17f; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .in { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  header { padding: 56px 0 28px; }
+  .marque { display: flex; align-items: center; gap: 12px; color: var(--muted); font-weight: 600; }
+  .logo { width: 36px; height: 36px; border-radius: 9px; background: #1b1d22; color: var(--ok); display: grid; place-items: center; }
+  .logo svg { width: 20px; height: 20px; shape-rendering: crispEdges; }
+  h1 { font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.1; margin: 18px 0 12px; letter-spacing: -.02em; }
+  .lead { font-size: 1.15rem; color: var(--muted); max-width: 640px; margin: 0; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; margin: 28px 0 10px; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 10px; font-weight: 650;
+    text-decoration: none; border: 1px solid var(--line); color: var(--fg); background: var(--panel); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .note { color: var(--muted); font-size: .88rem; margin: 0; }
+  figure { margin: 30px 0 0; }
+  figure img { width: 100%; height: auto; display: block; border-radius: 14px; border: 1px solid var(--line);
+    box-shadow: 0 20px 50px rgb(0 0 0 / .25); }
+  figcaption { color: var(--muted); font-size: .85rem; margin-top: 10px; }
+  section { padding: 48px 0 0; }
+  h2 { font-size: 1.4rem; margin: 0 0 16px; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .carte { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .carte h3 { margin: 0 0 6px; font-size: 1.02rem; }
+  .carte p { margin: 0; color: var(--muted); font-size: .95rem; }
+  ol { padding-left: 22px; } ol li { margin: 6px 0; }
+  code { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; font-size: .9em; }
+  .avert { border-left: 4px solid var(--accent); background: var(--panel); padding: 14px 18px; border-radius: 0 10px 10px 0; }
+  footer { padding: 50px 0 40px; color: var(--muted); font-size: .85rem; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header class="in">
+  <div class="marque"><div class="logo"><svg viewBox="0 0 10 10" aria-hidden="true" fill="currentColor">
+    <rect x="2" y="0" width="1" height="2"/><rect x="7" y="0" width="1" height="2"/><rect x="1" y="2" width="8" height="1"/>
+    <rect x="1" y="3" width="1" height="2"/><rect x="8" y="3" width="1" height="2"/><rect x="2" y="5" width="1" height="1"/>
+    <rect x="7" y="5" width="1" height="1"/><rect x="3" y="6" width="4" height="1"/><rect x="4" y="7" width="2" height="3"/></svg></div>
+    Mon tableau de bord trading</div>
+  <h1>Ton cockpit de day trading en pratique, sur ton PC.</h1>
+  <p class="lead">Scan des actions, graphiques en bougies, plan entrée / stop / cible calculé selon tes règles, journal et bilan.
+    Gratuit, en français, et il ne passe <strong>jamais</strong> d'ordre.</p>
+  <div class="actions">
+    <a class="btn primary" href="https://github.com/yasserlahmer/mon-tableau-de-bord-trading/releases/latest/download/MonTableauTrading.exe">
+      Télécharger pour Windows (.exe)</a>
+    <a class="btn" href="https://github.com/yasserlahmer/mon-tableau-de-bord-trading">Voir le code sur GitHub</a>
+  </div>
+  <p class="note">Windows 10 ou 11 · environ 11 Mo · aucune installation de Python nécessaire.</p>
+  <figure>
+    <img src="apercu.png" width="1464" height="545" alt="Le cockpit : à gauche la liste des actions à surveiller, au centre le graphique en bougies de 5 minutes de NFLX avec les lignes d'entrée (60,26 $), de stop (59,55 $) et de cible (61,68 $), à droite le ticket rempli avec 2 actions et un risque de 1,42 $ sur 3,00 $.">
+    <figcaption>Le cockpit : un clic sur une action trace l'entrée, le stop et la cible sur le graphique et remplit le ticket.</figcaption>
+  </figure>
+</header>
+
+<main class="in">
+  <section aria-labelledby="t-quoi">
+    <h2 id="t-quoi">Ce qu'il fait</h2>
+    <div class="grille">
+      <div class="carte"><h3>Scan quotidien</h3><p>Lit environ 6 000 actions américaines et garde les 40 plus échangées entre 5 $ et 150 $ qui suivent une règle (record 20 jours, survente…).</p></div>
+      <div class="carte"><h3>Graphiques en bougies</h3><p>Bougies de 5 minutes de la séance ou 6 mois en jours, avec volume, infobulle et tes niveaux dessinés.</p></div>
+      <div class="carte"><h3>Plan en un clic</h3><p>Signal de cassure du range d'ouverture, stop au milieu du range, cible à 2R, taille calculée sur ta perte max.</p></div>
+      <div class="carte"><h3>Règles qui te protègent</h3><p>Perte max par trade et par jour, nombre de trades, et une horloge qui sonne pour tout fermer à 15 h 55.</p></div>
+      <div class="carte"><h3>Journal et bilan</h3><p>Chaque trade noté, gain total, taux de réussite, R moyen et courbe du gain cumulé.</p></div>
+      <div class="carte"><h3>Alpaca Paper, en lecture seule</h3><p>Voit ton compte d'entraînement et tes positions. N'envoie aucun ordre, jamais.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="t-install">
+    <h2 id="t-install">Installer en 1 minute</h2>
+    <ol>
+      <li>Clique <strong>Télécharger pour Windows</strong>.</li>
+      <li>Double-clique sur <code>MonTableauTrading.exe</code>. Si Windows affiche « Windows a protégé votre ordinateur » (le fichier n'est pas signé),
+        clique « Informations complémentaires », puis « Exécuter quand même ».</li>
+      <li>Le tableau de bord s'ouvre dans ton navigateur. Pour l'arrêter, ferme la fenêtre noire.</li>
+    </ol>
+    <p class="note">Tes données (journal, règles, clés Alpaca) restent sur ton PC, dans <code>%LOCALAPPDATA%\MonTableauTrading</code>. Rien n'est envoyé ailleurs.</p>
+  </section>
+
+  <section>
+    <div class="avert"><strong>Ce n'est pas un conseil financier.</strong> Cet outil sert à s'entraîner, suivre et noter.
+      Il ne passe aucun ordre d'achat ou de vente. Les données de marché viennent de Yahoo Finance (gratuites, non officielles, parfois en retard).</div>
+  </section>
+</main>
+
+<footer class="in">
+  Outils de scan, d'entrée, de sortie et de nouvelles : <a href="https://github.com/Jakeschincariol/day-trader-skill">day-trader-skill</a> (licence MIT).
+</footer>
+</body>
+</html>
