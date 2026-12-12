@@ -69,6 +69,19 @@
   .horloge.bad { border-color: var(--bad); background: var(--bad); color: #fff; animation: clignote 1s steps(2) infinite; }
   .horloge.bad button { color: var(--bad); }
   @keyframes clignote { 50% { opacity: .75; } }
+  .digital { display: flex; align-items: baseline; gap: 6px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums; }
+  .digital .hms { font-size: 1.35rem; font-weight: 700; letter-spacing: .04em; text-shadow: 0 0 10px color-mix(in srgb, currentColor 45%, transparent); }
+  .digital .sep { animation: deuxpoints 1s steps(2) infinite; }
+  .digital small { font-size: .68rem; color: var(--muted); font-family: inherit; text-transform: uppercase; letter-spacing: .06em; }
+  .horloge.bad .digital small { color: #fff; }
+  @keyframes deuxpoints { 50% { opacity: .25; } }
+  .seance { position: relative; width: 150px; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .seance .zone { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--ok) 35%, transparent); }
+  .seance .fait { position: absolute; left: 0; top: 0; bottom: 0; background: currentColor; opacity: .55; }
+  .seance .rep { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--bad); }
+  .seance .ici { position: absolute; top: -1px; bottom: -1px; width: 3px; border-radius: 2px; background: currentColor; box-shadow: 0 0 6px currentColor; }
+  @media (prefers-reduced-motion: reduce) { .digital .sep, .horloge.bad { animation: none; } }
 
   main { max-width: 1480px; margin: 0 auto; padding: 14px 16px 50px; display: flex; flex-direction: column; gap: var(--gap); }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; min-width: 0; }
@@ -314,7 +327,7 @@ function Agents(props) {
 function heureToronto(d) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hourCycle: "h23", weekday: "short",
     hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(d).map((x) => [x.type, x.value]));
-  return { jour: p.weekday, sec: (+p.hour) * 3600 + (+p.minute) * 60 + (+p.second) };
+  return { jour: p.weekday, hms: [p.hour, p.minute, p.second], sec: (+p.hour) * 3600 + (+p.minute) * 60 + (+p.second) };
 }
 const enSec = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 3600 + m * 60; };
 const duree = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
@@ -344,7 +357,7 @@ function Horloge({ cfg, ouverts }) {
   const [perm, setPerm] = useState(() => ("Notification" in window ? Notification.permission : "absent"));
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id); }, []);
 
-  const { jour, sec } = heureToronto(now);
+  const { jour, sec, hms } = heureToronto(now);
   const ouv = enSec("09:30"), debut = enSec(cfg.debut), fin = enSec(cfg.fin), ferme = enSec(cfg.ferme_a), clot = enSec("16:00");
   const pos = ouverts > 0 ? ` (${ouverts} position${ouverts > 1 ? "s" : ""} ouverte${ouverts > 1 ? "s" : ""})` : "";
   // shortcut: seulement les week-ends ; les jours fériés de la bourse ne sont pas connus ici.
@@ -373,9 +386,27 @@ function Horloge({ cfg, ouverts }) {
   }
   return html`
     <div class=${"horloge " + cls} role="timer" aria-live="off">
+      <div class="digital num" aria-label=${`Heure de Toronto ${hms[0]} h ${hms[1]}`}>
+        <span class="hms">${hms[0]}<span class="sep">:</span>${hms[1]}<span class="sep">:</span>${hms[2]}</span>
+        <small>Toronto</small>
+      </div>
+      <${Seance} sec=${semaine ? sec : 0} ouv=${ouv} clot=${clot} debut=${debut} fin=${fin} ferme=${ferme} />
       <span>${texte} ${compte && html`<span class="compte num">${compte}</span>`}</span>
       ${perm !== "granted" && perm !== "absent" && html`<button type="button" class="mini" onClick=${activer}
         title="Son et notification à 15 h 45 et 15 h 55">${perm === "denied" ? "Notifications bloquées" : "Activer les rappels"}</button>`}
+    </div>`;
+}
+
+// séance 9 h 30 → 16 h : zone verte = entrées permises, trait rouge = tout fermer, curseur = maintenant
+function Seance({ sec, ouv, clot, debut, fin, ferme }) {
+  const pc = (s) => Math.max(0, Math.min(100, ((s - ouv) / (clot - ouv)) * 100)) + "%";
+  const ouvert = sec >= ouv && sec < clot;
+  return html`
+    <div class="seance" title="Séance 9 h 30 → 16 h · vert = entrées permises · rouge = tout fermer" aria-hidden="true">
+      <div class="zone" style=${{ left: pc(debut), width: `calc(${pc(fin)} - ${pc(debut)})` }}></div>
+      <div class="fait" style=${{ width: pc(sec) }}></div>
+      <div class="rep" style=${{ left: pc(ferme) }}></div>
+      ${ouvert && html`<div class="ici" style=${{ left: `calc(${pc(sec)} - 1px)` }}></div>`}
     </div>`;
 }
 
