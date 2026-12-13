@@ -666,8 +666,15 @@ def main(argv=None):
     try:
         srv = creer_serveur(a.port)
     except OSError:
-        print("Le port %d est déjà utilisé : l'application tourne peut-être déjà.\n"
-              "Ouvre http://localhost:%d dans ton navigateur." % (a.port, a.port))
+        print("Le port %d est déjà utilisé : l'application tourne sûrement déjà.\n"
+              "Je l'ouvre dans ton navigateur : http://localhost:%d" % (a.port, a.port))
+        if not a.sans_navigateur:
+            webbrowser.open("http://localhost:%d" % a.port)
+        if FIGE:   # double-clic : sans pause, la fenêtre se fermerait avant qu'on lise le message
+            try:
+                input("\nAppuie sur Entrée pour fermer cette fenêtre.")
+            except EOFError:
+                pass
         return 1
     ecouter_ipv6(a.port)
     url = "http://localhost:%d" % a.port
