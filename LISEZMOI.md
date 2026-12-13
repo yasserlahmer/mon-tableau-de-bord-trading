@@ -21,7 +21,8 @@ cocher « Add python.exe to PATH »). Aucune bibliothèque à installer avec `pi
 - Le `.exe` : double-clic.
 - Le code : **double-clic sur `lancer.bat`**, ou `python app.py` dans un terminal ouvert dans ce dossier.
 
-Le navigateur s'ouvre tout seul sur <http://localhost:8765>. Pour arrêter : fermer la fenêtre noire (ou Ctrl+C).
+L'application s'ouvre dans sa propre fenêtre (Edge ou Chrome en mode application, sur <http://localhost:8765>).
+Pour arrêter : fermer cette fenêtre (avec `python app.py`, Ctrl+C marche aussi).
 Options : `--port 8800` ou `--sans-navigateur`.
 
 La page charge React, htm et D3 depuis un CDN (esm.sh) : il faut une connexion Internet.

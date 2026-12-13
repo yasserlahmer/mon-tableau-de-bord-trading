@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mon-tableau-de-bord-trading.vercel.app/sitemap.xml

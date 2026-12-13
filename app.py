@@ -33,6 +33,7 @@ RES = getattr(sys, "_MEIPASS", ICI)
 DONNEES = (os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "MonTableauTrading")
            if FIGE else ICI)
 INDEX = os.path.join(RES, "index.html")
+ICONE = os.path.join(RES, "icone.png")
 DB = os.path.join(DONNEES, "trading.db")
 CONFIG = os.path.join(DONNEES, "config.json")
 SCAN_PY = os.path.join(RES, "dts", "trader-scanner", "scan.py")
@@ -553,6 +554,9 @@ class Gestion(BaseHTTPRequestHandler):
             if methode == "GET" and chemin in ("/", "/index.html"):
                 with open(INDEX, "rb") as fh:
                     return self.envoyer(200, fh.read(), "text/html; charset=utf-8")
+            if methode == "GET" and chemin == "/icone.png":
+                with open(ICONE, "rb") as fh:
+                    return self.envoyer(200, fh.read(), "image/png")
             if chemin == "/api/config":
                 if methode == "GET":
                     return self.envoyer(200, lire_config())
@@ -654,6 +658,21 @@ def preparer_donnees():
             fh.write(MODELE_ENV)
 
 
+def ouvrir_fenetre(url):
+    """Ouvre la page dans sa propre fenêtre d'application (Edge ou Chrome en mode --app).
+    Renvoie le processus, qui se termine quand on ferme la fenêtre ; None si repli sur le navigateur."""
+    racines = [os.environ.get(v, "") for v in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+    for rel in (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe"):
+        for r in racines:
+            exe = os.path.join(r, rel)
+            if r and os.path.exists(exe):
+                # profil à part : la fenêtre a son propre processus, donc on sait quand elle se ferme
+                return subprocess.Popen([exe, "--app=" + url, "--user-data-dir=" + os.path.join(DONNEES, "fenetre"),
+                                         "--no-first-run", "--no-default-browser-check", "--window-size=1440,900"])
+    webbrowser.open(url)
+    return None
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["--script"]:
@@ -662,26 +681,29 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--sans-navigateur", action="store_true")
     a = ap.parse_args(argv)
+    if sys.stdout is None:   # .exe sans console : print() n'aurait nulle part où écrire
+        sys.stdout = sys.stderr = open(os.devnull, "w")
     preparer_donnees()
     try:
         srv = creer_serveur(a.port)
     except OSError:
-        print("Le port %d est déjà utilisé : l'application tourne sûrement déjà.\n"
-              "Je l'ouvre dans ton navigateur : http://localhost:%d" % (a.port, a.port))
+        print("Le port %d est déjà utilisé : l'application tourne déjà, j'ouvre sa fenêtre." % a.port)
         if not a.sans_navigateur:
-            webbrowser.open("http://localhost:%d" % a.port)
-        if FIGE:   # double-clic : sans pause, la fenêtre se fermerait avant qu'on lise le message
-            try:
-                input("\nAppuie sur Entrée pour fermer cette fenêtre.")
-            except EOFError:
-                pass
+            ouvrir_fenetre("http://localhost:%d" % a.port)
         return 1
     ecouter_ipv6(a.port)
     url = "http://localhost:%d" % a.port
     print("Mon tableau de bord trading : %s" % url)
     print("Mode pratique : aucun ordre n'est jamais passé. Ctrl+C pour arrêter.")
     if not a.sans_navigateur:
-        threading.Timer(0.5, webbrowser.open, (url,)).start()
+        def fenetre():
+            debut = time.monotonic()
+            proc = ouvrir_fenetre(url)
+            # Fermer la fenêtre arrête l'app. Si Edge rend la main tout de suite (fenêtre déjà ouverte
+            # ailleurs), on ne sait pas quand elle se ferme : le serveur reste alors allumé.
+            if proc and proc.wait() is not None and time.monotonic() - debut > 5:
+                srv.shutdown()
+        threading.Thread(target=fenetre, daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

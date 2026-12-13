@@ -12,7 +12,7 @@ scan des actions, graphiques en bougies, plan d'entrée / stop / cible, journal,
 
 Page de téléchargement : https://mon-tableau-de-bord-trading.vercel.app
 
-Double-clique dessus : le tableau de bord s'ouvre dans ton navigateur sur <http://localhost:8765>.
+Double-clique dessus : l'application s'ouvre dans sa propre fenêtre (fermer la fenêtre arrête l'application).
 Windows peut afficher « Windows a protégé votre ordinateur » (le fichier n'est pas signé) :
 clique « Informations complémentaires », puis « Exécuter quand même ».
 

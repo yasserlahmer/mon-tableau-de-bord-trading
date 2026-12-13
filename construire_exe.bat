@@ -1,8 +1,8 @@
 @echo off
 rem Construit dist\MonTableauTrading.exe (Windows). Il faut Python 3.8+ et : python -m pip install pyinstaller
 cd /d "%~dp0"
-python -m PyInstaller --noconfirm --clean --onefile --name MonTableauTrading ^
-  --add-data "index.html;." ^
+python -m PyInstaller --noconfirm --clean --onefile --windowed --icon icone.ico --name MonTableauTrading ^
+  --add-data "index.html;." --add-data "icone.png;." ^
   --add-data "dts/LICENSE;dts" ^
   --add-data "dts/trader-scanner/scan.py;dts/trader-scanner" ^
   --add-data "dts/trader-entry/entry.py;dts/trader-entry" ^
